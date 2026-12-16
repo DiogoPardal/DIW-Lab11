@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import ProdutoCard from '@/components/ProdutoCard/ProdutoCard'
-import { apiLoja, preco } from '@/data/loja'
+import { apiLoja, calcularResumo, preco } from '@/data/loja'
 import type { BuyResponse, ItemCarrinho, Product } from '@/models/interfaces'
 
 interface Props {
@@ -19,7 +19,12 @@ export default function Carrinho({ cart, alterarQuantidade, atualizarCarrinho }:
   const [aComprar, setAComprar] = useState(false)
 
   const unidades = cart.reduce((soma, item) => soma + item.quantidade, 0)
-  const total = cart.reduce((soma, item) => soma + Number(item.price) * item.quantidade, 0)
+  const resumo = calcularResumo(cart, estudante, cupao)
+
+  function alterarCupao(valor: string) {
+    setCupao(valor)
+    setErro('')
+  }
 
   function ajustar(item: ItemCarrinho, diferenca: number) {
     setErro('')
@@ -101,19 +106,44 @@ export default function Carrinho({ cart, alterarQuantidade, atualizarCarrinho }:
                 onDiminuir={() => ajustar(item, -1)}
                 onRemover={() => ajustar(item, -item.quantidade)} />
             ))}
-            <p className="flex justify-between text-lg">Total sem descontos <strong>{preco(total)}</strong></p>
             <label>
               Nome (opcional)
               <input value={nome} onChange={evento => setNome(evento.target.value)} />
             </label>
             <label>
               Cupão de desconto
-              <input value={cupao} onChange={evento => setCupao(evento.target.value)} />
+              <input value={cupao} onChange={evento => alterarCupao(evento.target.value)} />
             </label>
             <label>
               <input type="checkbox" checked={estudante} onChange={evento => setEstudante(evento.target.checked)} />
               {' '}Sou estudante DEISI
             </label>
+
+            <div className="grid gap-2 rounded-xl bg-white p-4 text-sm" aria-live="polite">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>{preco(resumo.subtotal)}</span>
+              </div>
+              {estudante && (
+                <div className="flex justify-between text-green-800">
+                  <span>Estudante DEISI (25%)</span>
+                  <span>−{preco(resumo.descontoEstudante)}</span>
+                </div>
+              )}
+              {resumo.percentagem > 0 && (
+                <div className="flex justify-between text-green-800">
+                  <span>Cupão {resumo.codigo} ({resumo.percentagem}%)</span>
+                  <span>−{preco(resumo.descontoCupao)}</span>
+                </div>
+              )}
+              {resumo.codigo && resumo.percentagem === 0 && (
+                <span className="text-amber-900">Cupão não reconhecido. Estimativa sem este cupão.</span>
+              )}
+              <strong className="flex justify-between border-t border-gray-200 pt-2 text-base">
+                <span>Total estimado</span>
+                <span>{preco(resumo.total)}</span>
+              </strong>
+            </div>
           </div>
         )}
 
