@@ -1,21 +1,18 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import Carrinho from '@/components/Carrinho/Carrinho'
 import ProdutoCard from '@/components/ProdutoCard/ProdutoCard'
-import ProdutoDetalhe from '@/components/ProdutoDetalhe/ProdutoDetalhe'
 import { apiLoja, fetcher } from '@/data/loja'
-import type { Product } from '@/models/interfaces'
+import type { ItemCarrinho, Product } from '@/models/interfaces'
 
 export default function ProdutosPage() {
   const { data: products, error, isLoading, mutate } = useSWR<Product[]>(apiLoja + '/products', fetcher)
   const [search, setSearch] = useState('')
   const [ordem, setOrdem] = useState('original')
   const [filteredData, setFilteredData] = useState<Product[]>([])
-  const [cart, setCart] = useState<Product[]>([])
-  const [selecionado, setSelecionado] = useState<Product | null>(null)
-  const detalhe = useRef<HTMLDialogElement>(null)
+  const [cart, setCart] = useState<ItemCarrinho[]>([])
 
   // O filter cria uma lista nova. O sort não altera os dados do SWR.
   useEffect(function () {
@@ -46,15 +43,25 @@ export default function ProdutosPage() {
             && typeof p.price === 'string' && Number.isFinite(Number(p.price))
             && (!p.image || (typeof p.image === 'string' && p.image.startsWith('/media/')))
         })
+        // Os carrinhos antigos tinham uma entrada por unidade.
+        const itens: ItemCarrinho[] = []
+        for (const produto of validos) {
+          const item = itens.find(item => item.id === produto.id)
+          const quantidade = produto.quantidade ?? 1
+          if (!Number.isSafeInteger(quantidade) || quantidade < 1) continue
+
+          if (item) item.quantidade += quantidade
+          else itens.push({ ...produto, quantidade })
+        }
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setCart(validos)
+        setCart(itens)
       }
     } catch {
       // Se o conteúdo estiver danificado, usamos o carrinho vazio.
     }
   }, [])
 
-  function atualizarCarrinho(produtos: Product[]) {
+  function atualizarCarrinho(produtos: ItemCarrinho[]) {
     setCart(produtos)
     try {
       localStorage.setItem('deisi-cart', JSON.stringify(produtos))
@@ -63,21 +70,26 @@ export default function ProdutosPage() {
     }
   }
 
-  function adicionar(produto: Product) {
-    atualizarCarrinho([...cart, produto])
-    detalhe.current?.close()
-  }
+  function alterarQuantidade(produto: Product, diferenca: number) {
+    const existe = cart.some(item => item.id === produto.id)
+    if (!existe) {
+      atualizarCarrinho([...cart, { ...produto, quantidade: 1 }])
+      return
+    }
 
-  function mostrarDetalhe(produto: Product) {
-    setSelecionado(produto)
-    detalhe.current?.showModal()
+    const itens = cart.map(function (item) {
+      if (item.id !== produto.id) return item
+      return { ...item, quantidade: item.quantidade + diferenca }
+    })
+    // Ao chegar a zero, o produto sai do carrinho.
+    atualizarCarrinho(itens.filter(item => item.quantidade > 0))
   }
 
   return (
     <section className="loja">
       <div className="cabecalho-loja">
         <h2>Produtos <span className="contagem">{products && `(${filteredData.length})`}</span></h2>
-        <Carrinho cart={cart} atualizarCarrinho={atualizarCarrinho} />
+        <Carrinho cart={cart} alterarQuantidade={alterarQuantidade} atualizarCarrinho={atualizarCarrinho} />
       </div>
 
       <div className="filtros">
@@ -109,23 +121,9 @@ export default function ProdutosPage() {
 
       <div className="grelha">
         {filteredData.map(produto => (
-          <ProdutoCard key={produto.id} produto={produto}
-            onDetalhes={() => mostrarDetalhe(produto)}
-            onAdicionar={() => adicionar(produto)} />
+          <ProdutoCard key={produto.id} produto={produto} onAdicionar={() => alterarQuantidade(produto, 1)} />
         ))}
       </div>
-
-      <dialog ref={detalhe} aria-label="Detalhes do produto">
-        {selecionado && (
-          <>
-            <ProdutoDetalhe produto={selecionado} />
-            <div className="acoes">
-              <button className="botao claro" onClick={() => detalhe.current?.close()}>Fechar</button>
-              <button className="botao" onClick={() => adicionar(selecionado)}>Adicionar ao carrinho</button>
-            </div>
-          </>
-        )}
-      </dialog>
     </section>
   )
 }

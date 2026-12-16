@@ -14,6 +14,10 @@ export interface Product {
   rating: Rating
 }
 
+export interface ItemCarrinho extends Product {
+  quantidade: number
+}
+
 export interface BuyResponse {
   totalCost: string
   reference: string

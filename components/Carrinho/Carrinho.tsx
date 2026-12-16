@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react'
 import ProdutoCard from '@/components/ProdutoCard/ProdutoCard'
 import { apiLoja, preco } from '@/data/loja'
-import type { BuyResponse, Product } from '@/models/interfaces'
+import type { BuyResponse, ItemCarrinho, Product } from '@/models/interfaces'
 
 interface Props {
-  cart: Product[]
-  atualizarCarrinho: (produtos: Product[]) => void
+  cart: ItemCarrinho[]
+  alterarQuantidade: (produto: Product, diferenca: number) => void
+  atualizarCarrinho: (produtos: ItemCarrinho[]) => void
 }
 
-export default function Carrinho({ cart, atualizarCarrinho }: Props) {
+export default function Carrinho({ cart, alterarQuantidade, atualizarCarrinho }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const [estudante, setEstudante] = useState(false)
   const [cupao, setCupao] = useState('')
@@ -17,13 +18,12 @@ export default function Carrinho({ cart, atualizarCarrinho }: Props) {
   const [erro, setErro] = useState('')
   const [aComprar, setAComprar] = useState(false)
 
-  // Os preços chegam da API como texto.
-  const total = cart.reduce((soma, produto) => soma + Number(produto.price), 0)
+  const unidades = cart.reduce((soma, item) => soma + item.quantidade, 0)
+  const total = cart.reduce((soma, item) => soma + Number(item.price) * item.quantidade, 0)
 
-  function remover(indice: number) {
-    // O mesmo produto pode estar no carrinho mais do que uma vez.
-    atualizarCarrinho(cart.filter((produto, i) => i !== indice))
+  function ajustar(item: ItemCarrinho, diferenca: number) {
     setErro('')
+    alterarQuantidade(item, diferenca)
   }
 
   function cancelar(evento: React.SyntheticEvent) {
@@ -42,8 +42,16 @@ export default function Carrinho({ cart, atualizarCarrinho }: Props) {
     setAComprar(true)
     setErro('')
 
+    // A API espera um ID por unidade, por exemplo [1, 1, 3].
+    const ids: number[] = []
+    for (const item of cart) {
+      for (let i = 0; i < item.quantidade; i++) {
+        ids.push(item.id)
+      }
+    }
+
     const pedido = {
-      products: cart.map(produto => produto.id),
+      products: ids,
       student: estudante,
       coupon: cupao.trim(),
       name: nome.trim()
@@ -78,7 +86,7 @@ export default function Carrinho({ cart, atualizarCarrinho }: Props) {
   return (
     <>
       <button className="botao" onClick={abrir} aria-haspopup="dialog">
-        Carrinho ({cart.length})
+        Carrinho ({unidades})
       </button>
       <dialog ref={dialogo} className="carrinho" aria-labelledby="titulo-carrinho"
         onCancel={cancelar}>
@@ -87,8 +95,11 @@ export default function Carrinho({ cart, atualizarCarrinho }: Props) {
         {cart.length === 0 && !resultado && <p>O teu carrinho está vazio.</p>}
         {cart.length > 0 && (
           <div className="grid gap-4" inert={aComprar}>
-            {cart.map((produto, indice) => (
-              <ProdutoCard key={indice} produto={produto} onRemover={() => remover(indice)} />
+            {cart.map(item => (
+              <ProdutoCard key={item.id} produto={item} quantidade={item.quantidade}
+                onAdicionar={() => ajustar(item, 1)}
+                onDiminuir={() => ajustar(item, -1)}
+                onRemover={() => ajustar(item, -item.quantidade)} />
             ))}
             <p className="flex justify-between text-lg">Total sem descontos <strong>{preco(total)}</strong></p>
             <label>
