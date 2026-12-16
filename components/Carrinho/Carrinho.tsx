@@ -42,6 +42,11 @@ export default function Carrinho({ cart, alterarQuantidade, atualizarCarrinho }:
     dialogo.current?.showModal()
   }
 
+  // Se ficar aberto ao mudar de página, o diálogo bloqueia os cliques no detalhe.
+  function fechar() {
+    dialogo.current?.close()
+  }
+
   async function comprar() {
     if (aComprar || cart.length === 0) return
     setAComprar(true)
@@ -102,6 +107,7 @@ export default function Carrinho({ cart, alterarQuantidade, atualizarCarrinho }:
           <div className="grid gap-4" inert={aComprar}>
             {cart.map(item => (
               <ProdutoCard key={item.id} produto={item} quantidade={item.quantidade}
+                onAbrirProduto={fechar}
                 onAdicionar={() => ajustar(item, 1)}
                 onDiminuir={() => ajustar(item, -1)}
                 onRemover={() => ajustar(item, -item.quantidade)} />
@@ -156,7 +162,7 @@ export default function Carrinho({ cart, alterarQuantidade, atualizarCarrinho }:
           </div>
         )}
         <div className="acoes">
-          <button className="botao claro" disabled={aComprar} onClick={() => dialogo.current?.close()}>Fechar</button>
+          <button className="botao claro" disabled={aComprar} onClick={fechar}>Fechar</button>
           {cart.length > 0 && (
             <button className="botao" disabled={aComprar} onClick={comprar}>
               {aComprar ? 'A processar...' : 'Comprar'}

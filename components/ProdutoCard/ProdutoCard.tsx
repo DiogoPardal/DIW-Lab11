@@ -5,13 +5,14 @@ import type { Product } from '@/models/interfaces'
 
 interface Props {
   produto: Product
+  onAbrirProduto?: () => void
   onAdicionar?: () => void
   quantidade?: number
   onDiminuir?: () => void
   onRemover?: () => void
 }
 
-export default function ProdutoCard({ produto, onAdicionar, quantidade, onDiminuir, onRemover }: Props) {
+export default function ProdutoCard({ produto, onAbrirProduto, onAdicionar, quantidade, onDiminuir, onRemover }: Props) {
   return (
     <article className="produto-card">
       <div className="imagem">
@@ -28,7 +29,7 @@ export default function ProdutoCard({ produto, onAdicionar, quantidade, onDiminu
         </strong>
         <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
           <Link className="info underline" href={'/produtos/' + produto.id}
-            aria-label={'+ info sobre ' + produto.title}>+ info</Link>
+            onNavigate={onAbrirProduto} aria-label={'+ info sobre ' + produto.title}>+ info</Link>
           {onRemover && <button className="underline" onClick={onRemover}>Remover</button>}
           {onAdicionar && !quantidade && <button className="botao" onClick={onAdicionar}>Adicionar +</button>}
         </div>
